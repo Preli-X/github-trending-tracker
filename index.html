@@ -1,0 +1,423 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub 热门项目追踪器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--surface:#12182a;--surface2:#1a2236;--surface3:#212d45;
+  --border:#2a3550;--text:#e8edf5;--text2:#8899b4;--text3:#5a6a84;
+  --accent:#4da6ff;--accent2:#79c0ff;--green:#3fb950;--green2:#56d364;
+  --orange:#f0b232;--red:#f85149;--purple:#bc8cff;--pink:#f778ba;--cyan:#56d4dd;
+  --radius:14px;--radius-sm:8px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.header{background:linear-gradient(135deg,#0d1220 0%,#131b2e 50%,#0f1525 100%);border-bottom:1px solid var(--border);padding:16px 0;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+.header-inner{max-width:1440px;margin:0 auto;padding:0 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.logo h1{font-size:20px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.header-meta{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--text2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;display:inline-block}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+#refreshBtn{background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;transition:all .2s}
+#refreshBtn:hover{border-color:var(--accent);color:var(--text)}
+
+.tabs-wrap{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:68px;z-index:99}
+.tabs{max-width:1440px;margin:0 auto;padding:0 28px;display:flex;gap:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:13px 18px;font-size:13.5px;font-weight:500;color:var(--text2);cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;transition:all .2s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .cnt{background:var(--surface3);color:var(--text3);font-size:10.5px;padding:1px 6px;border-radius:8px;margin-left:5px;font-weight:400}
+.tab.active .cnt{background:rgba(77,166,255,.12);color:var(--accent)}
+
+.main{max-width:1440px;margin:0 auto;padding:20px 28px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}
+
+/* Card */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden}
+.card::after{content:'';position:absolute;top:0;left:0;right:0;height:2.5px;background:linear-gradient(90deg,var(--accent),var(--purple));opacity:0;transition:opacity .25s}
+.card:hover{border-color:rgba(77,166,255,.4);transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.card:hover::after{opacity:1}
+.card-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:10px}
+.avatar{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);flex-shrink:0;background:var(--surface3)}
+.card-info{flex:1;min-width:0}
+.card-info h3{font-size:14.5px;font-weight:600;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-info .owner{font-size:11.5px;color:var(--text3);margin-top:1px}
+.card-desc{font-size:12.5px;color:var(--text2);margin-bottom:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;min-height:37px}
+
+.stats{display:flex;align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+.stat{display:flex;align-items:center;gap:3px;font-size:12.5px;color:var(--text2)}
+.stat svg{width:14px;height:14px;flex-shrink:0}
+.lang-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.growth{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:5px}
+.growth.up{background:rgba(63,185,80,.1);color:var(--green2)}
+
+.card-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.tag{font-size:10.5px;padding:2px 7px;background:rgba(77,166,255,.08);color:var(--accent);border-radius:4px}
+
+.card-analysis{display:flex;gap:12px;flex-wrap:wrap;margin-top:2px}
+.analysis-item{font-size:11.5px;color:var(--text2);display:flex;align-items:center;gap:3px}
+.analysis-item .label{color:var(--text3)}
+
+.stars-row{display:flex;align-items:center;gap:2px}
+.star{color:var(--orange);font-size:12px}
+.star.empty{color:var(--surface3)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;max-width:720px;width:100%;max-height:85vh;overflow-y:auto;padding:28px;position:relative}
+.modal::-webkit-scrollbar{width:6px}
+.modal::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:3px}
+.modal-close{position:absolute;top:14px;right:14px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.modal-close:hover{border-color:var(--red);color:var(--red)}
+.modal-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.modal-head img{width:52px;height:52px;border-radius:12px;border:1px solid var(--border)}
+.modal-head .info h2{font-size:20px;font-weight:700;color:var(--accent)}
+.modal-head .info .full{font-size:12px;color:var(--text3);margin-top:2px}
+.modal-desc{font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:18px;padding:12px 16px;background:var(--surface2);border-radius:10px;border-left:3px solid var(--accent)}
+
+.modal-section{margin-bottom:18px}
+.modal-section h3{font-size:14px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.modal-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}
+.modal-stat{background:var(--surface2);border-radius:10px;padding:12px;text-align:center}
+.modal-stat .num{font-size:20px;font-weight:700;color:var(--text)}
+.modal-stat .label{font-size:11px;color:var(--text3);margin-top:2px}
+
+.analysis-card{background:var(--surface2);border-radius:10px;padding:14px}
+.analysis-row{display:flex;gap:10px;margin-bottom:10px;align-items:flex-start}
+.analysis-row:last-child{margin-bottom:0}
+.analysis-row .icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.analysis-row .content{flex:1}
+.analysis-row .content .title{font-size:12px;color:var(--text3);margin-bottom:3px}
+.analysis-row .content .text{font-size:13px;color:var(--text);line-height:1.6}
+
+.modal-actions{display:flex;gap:10px;margin-top:18px}
+.modal-actions a{display:flex;align-items:center;gap:6px;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:500;transition:all .2s}
+.modal-actions .primary{background:linear-gradient(135deg,var(--accent),#3d8bdf);color:#fff;border:none}
+.modal-actions .primary:hover{opacity:.9;text-decoration:none;transform:translateY(-1px)}
+.modal-actions .secondary{background:var(--surface2);border:1px solid var(--border);color:var(--text2)}
+.modal-actions .secondary:hover{border-color:var(--accent);color:var(--text);text-decoration:none}
+
+.empty{grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--text3)}
+.empty .icon{font-size:48px;margin-bottom:12px}
+
+@media(max-width:500px){
+  .grid{grid-template-columns:1fr}
+  .header-inner{padding:0 14px}
+  .main{padding:14px}
+  .tabs{padding:0 14px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🔥</div>
+      <h1>GitHub 热门项目追踪器</h1>
+    </div>
+    <div class="header-meta">
+      <span><span class="dot"></span> 实时追踪</span>
+      <span id="updateTime">加载中...</span>
+      <button id="refreshBtn" onclick="loadData()">🔄 刷新数据</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs" id="tabs"></div>
+</div>
+
+<div class="main">
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+const TABS = [
+  {key:'weekly_new', icon:'🆕', label:'本周新项目', desc:'本周新创建且星数增长最快的新项目'},
+  {key:'daily_hot', icon:'🔥', label:'今日最热', desc:'今日 GitHub Trending 热度最高的项目'},
+  {key:'weekly_hot', icon:'📈', label:'本周最热', desc:'本周 GitHub Trending 热度最高的项目'},
+  {key:'monthly_hot', icon:'🏆', label:'本月最热', desc:'本月 GitHub Trending 热度最高的项目'},
+  {key:'star_surging', icon:'🚀', label:'星数飙升', desc:'本周星数增长最猛的项目'}
+];
+
+let DATA = null;
+let currentTab = 'weekly_new';
+
+// ============ 智能分析 ============
+
+function analyzeProject(item) {
+  const desc = (item.description || '').toLowerCase();
+  const name = (item.name || '').toLowerCase();
+  const full = (item.full_name || '').toLowerCase();
+  const lang = (item.language || '').toLowerCase();
+  const topics = (item.topics || []).join(' ').toLowerCase();
+  const all = desc + ' ' + name + ' ' + topics + ' ' + lang;
+
+  // 应用场景
+  const scenes = [];
+  if (all.match(/ai|llm|gpt|claude|agent|model|deep.?learn|neural|transformer|diffusion|embedding/)) scenes.push('🤖 人工智能 / AI开发');
+  if (all.match(/code|coding|ide|editor|git|dev.?tool|program|debug|copilot/)) scenes.push('💻 编程开发工具');
+  if (all.match(/video|media|image|photo|audio|stream|播客|视频|剪辑/)) scenes.push('🎬 多媒体处理');
+  if (all.match(/security|privacy|encrypt|vpn|proxy|firewall|漏洞|安全/)) scenes.push('🔒 安全与隐私');
+  if (all.match(/data|database|sql|analytics|dashboard|可视化|数据/)) scenes.push('📊 数据分析与可视化');
+  if (all.match(/web|html|css|frontend|react|vue|网站|网页/)) scenes.push('🌐 Web开发');
+  if (all.match(/api|server|backend|microservice|cloud|docker|k8s|deploy/)) scenes.push('☁️ 后端与云服务');
+  if (all.match(/cli|terminal|command|shell|bash|终端|命令行/)) scenes.push('⌨️ 命令行工具');
+  if (all.match(/stock|finance|invest|trading|币|股票|金融|量化/)) scenes.push('💰 金融量化');
+  if (all.match(/chat|message|social|twitter|reddit|社区|聊天/)) scenes.push('💬 社交与通讯');
+  if (all.match(/game|unity|unreal|render|3d|游戏/)) scenes.push('🎮 游戏与3D');
+  if (all.match(/iot|embedded|raspberry|arduino|硬件|嵌入式/)) scenes.push('🔧 硬件与IoT');
+  if (all.match(/education|learn|course|教程|学习|fundamental/)) scenes.push('📚 学习与教育');
+  if (all.match(/research|paper|arxiv|论文|学术/)) scenes.push('🔬 学术研究');
+  if (all.match(/productivity|note|wiki|笔记|效率|todo/)) scenes.push('📝 效率与笔记');
+  if (scenes.length === 0) scenes.push('🌟 通用工具');
+  if (item.language === 'Python') scenes.push('🐍 Python生态');
+
+  // 对你的帮助
+  const helps = [];
+  const isStudent = true;
+  if (all.match(/ai|llm|agent|model/)) helps.push('学习AI/LLM最新技术栈，提升简历竞争力');
+  if (all.match(/code|coding|editor|copilot/)) helps.push('提升日常编码效率，加快项目开发');
+  if (all.match(/learn|教程|fundamental|education/)) helps.push('系统学习基础知识，助力保研/求职面试');
+  if (all.match(/data|分析|dashboard/)) helps.push('掌握数据分析技能，适合课程设计和科研');
+  if (all.match(/stock|finance|invest|量化/)) helps.push('了解量化投资，培养金融+编程复合能力');
+  if (all.match(/web|frontend|react|vue/)) helps.push('前端技术实践，丰富个人项目Portfolio');
+  if (all.match(/security|privacy|encrypt/)) helps.push('网络安全知识，充实技术视野');
+  if (all.match(/video|media|image/)) helps.push('多媒体处理能力，可用于自媒体创作');
+  if (all.match(/api|server|cloud|docker/)) helps.push('后端与DevOps实践，提升工程能力');
+  if (all.match(/cli|terminal|tool/)) helps.push('命令行效率工具，提升开发工作流');
+  if (all.match(/chat|social|message/)) helps.push('了解社交产品架构，拓宽技术视野');
+  if (all.match(/research|paper|学术/)) helps.push('学术研究辅助，适合科研项目');
+  if (all.match(/note|笔记|效率/)) helps.push('个人知识管理，提升学习效率');
+  if (helps.length === 0) helps.push('开阔技术视野，了解行业最新趋势');
+  if (item.stars >= 10000) helps.push('万人级别的热门项目，值得重点研究');
+  if (item.stars >= 1000 && item.stars < 10000) helps.push('增长迅速的潜力项目，值得持续关注');
+
+  // 推荐指数 (1-5星)
+  let score = 3;
+  const stars = item.stars || 0;
+  const spd = item.stars_per_day || 0;
+  const growth = item.growth || 0;
+  if (stars >= 10000) score += 1.5;
+  else if (stars >= 5000) score += 1;
+  else if (stars >= 1000) score += 0.5;
+  if (spd >= 500 || growth >= 5000) score += 0.5;
+  if (scenes.length >= 3) score += 0.3;
+  if (all.match(/ai|llm|agent|gpt/)) score += 0.3;
+  score = Math.min(5, Math.round(score));
+
+  return { scenes, helps, score };
+}
+
+function starsHTML(score) {
+  let s = '';
+  for (let i = 0; i < 5; i++) {
+    s += `<span class="star ${i < score ? '' : 'empty'}">${i < score ? '★' : '☆'}</span>`;
+  }
+  return s;
+}
+
+// ============ Render ============
+
+function fmtNum(n) {
+  if (n >= 1000) return (n / 1000).toFixed(1).replace('.0','') + 'k';
+  return String(n);
+}
+
+function esc(s) { 
+  const d = document.createElement('div'); 
+  d.textContent = s || ''; 
+  return d.innerHTML; 
+}
+
+function buildTabs() {
+  const el = document.getElementById('tabs');
+  el.innerHTML = TABS.map(t => {
+    const count = DATA[t.key] ? DATA[t.key].length : 0;
+    const cls = t.key === currentTab ? 'tab active' : 'tab';
+    return `<div class="${cls}" onclick="switchTab('${t.key}')">${t.icon} ${t.label} <span class="cnt">${count}</span></div>`;
+  }).join('');
+}
+
+function render() {
+  const items = DATA[currentTab] || [];
+  const grid = document.getElementById('grid');
+  
+  if (items.length === 0) {
+    grid.innerHTML = '<div class="empty"><div class="icon">📭</div><p>暂无数据</p></div>';
+    return;
+  }
+
+  grid.innerHTML = items.slice(0, 10).map((item, idx) => {
+    const a = analyzeProject(item);
+    const desc = esc(item.description || '暂无描述');
+    const tags = (item.topics || []).slice(0, 4).map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    const langDot = `<span class="lang-dot" style="background:${item.lang_color || '#8b949e'}"></span>`;
+    const growthBadge = item.growth > 0 ? `<span class="growth up">+${fmtNum(item.growth)}</span>` : '';
+    
+    return `
+    <div class="card" onclick="openModal(${idx})">
+      <div class="card-head">
+        <img class="avatar" src="${item.avatar_url || ''}" onerror="this.style.display='none'" alt="">
+        <div class="card-info">
+          <h3>${esc(item.name || item.full_name)}</h3>
+          <div class="owner">${esc(item.owner || '')}</div>
+        </div>
+      </div>
+      <div class="card-desc">${desc}</div>
+      <div class="stats">
+        <span class="stat"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25z"/></svg>${fmtNum(item.stars || 0)}</span>
+        <span class="stat"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75v-.878a2.25 2.25 0 111.5 0v.878a2.25 2.25 0 01-2.25 2.25h-1.5v2.128a2.251 2.251 0 11-1.5 0V8.5h-1.5A2.25 2.25 0 013.5 6.25v-.878a2.25 2.25 0 111.5 0zM5 3.25a.75.75 0 10-1.5 0 .75.75 0 001.5 0zm6.75.75a.75.75 0 100-1.5.75.75 0 000 1.5zM8 12.75a.75.75 0 10-1.5 0 .75.75 0 001.5 0z"/></svg>${fmtNum(item.forks || 0)}</span>
+        ${langDot}<span class="stat">${esc(item.language || 'N/A')}</span>
+        ${growthBadge}
+      </div>
+      ${tags ? `<div class="card-tags">${tags}</div>` : ''}
+      <div class="card-analysis">
+        <span class="analysis-item"><span class="label">场景:</span> ${a.scenes.slice(0,2).join(' | ')}</span>
+        <span class="analysis-item">${starsHTML(a.score)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============ Modal ============
+
+function openModal(idx) {
+  const item = DATA[currentTab][idx];
+  if (!item) return;
+  const a = analyzeProject(item);
+  const modal = document.getElementById('modal');
+  
+  const tags = (item.topics || []).map(t => `<span class="tag">${esc(t)}</span>`).join('');
+  const contributors = (item.contributors || []).slice(0, 5).map(c => `<span class="tag">@${esc(c)}</span>`).join('');
+  
+  let statsGrid = `
+    <div class="modal-stat"><div class="num" style="color:var(--orange)">${fmtNum(item.stars||0)}</div><div class="label">⭐ Stars</div></div>
+    <div class="modal-stat"><div class="num">${fmtNum(item.forks||0)}</div><div class="label">🍴 Forks</div></div>
+  `;
+  if (item.growth > 0) statsGrid += `<div class="modal-stat"><div class="num" style="color:var(--green)">+${fmtNum(item.growth)}</div><div class="label">📈 增长</div></div>`;
+  if (item.stars_per_day) statsGrid += `<div class="modal-stat"><div class="num" style="color:var(--accent)">${item.stars_per_day.toFixed(0)}</div><div class="label">📅 日增</div></div>`;
+  if (item.open_issues !== undefined) statsGrid += `<div class="modal-stat"><div class="num">${item.open_issues}</div><div class="label">🐛 Issues</div></div>`;
+  if (item.license && item.license !== 'N/A') statsGrid += `<div class="modal-stat"><div class="num" style="font-size:13px">${esc(item.license)}</div><div class="label">📜 License</div></div>`;
+  if (item.created_at) statsGrid += `<div class="modal-stat"><div class="num" style="font-size:13px">${item.created_at}</div><div class="label">🗓 创建</div></div>`;
+
+  modal.innerHTML = `
+    <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    <div class="modal-head">
+      <img src="${item.avatar_url || ''}" onerror="this.style.display='none'" alt="">
+      <div class="info">
+        <h2>${esc(item.name || item.full_name)}</h2>
+        <div class="full">${esc(item.full_name)}</div>
+      </div>
+    </div>
+    <div class="modal-desc">${esc(item.description || '暂无描述')}</div>
+    ${tags ? `<div class="modal-section"><h3>🏷️ 标签</h3><div class="card-tags" style="margin-bottom:0">${tags}</div></div>` : ''}
+    <div class="modal-section">
+      <h3>📊 项目数据</h3>
+      <div class="modal-stats-grid">${statsGrid}</div>
+    </div>
+    <div class="modal-section">
+      <h3>🧠 智能分析</h3>
+      <div class="analysis-card">
+        <div class="analysis-row">
+          <div class="icon">🎯</div>
+          <div class="content">
+            <div class="title">应用场景</div>
+            <div class="text">${a.scenes.join('、')}</div>
+          </div>
+        </div>
+        <div class="analysis-row">
+          <div class="icon">💡</div>
+          <div class="content">
+            <div class="title">对你的帮助</div>
+            <div class="text">${a.helps.join('；')}</div>
+          </div>
+        </div>
+        <div class="analysis-row">
+          <div class="icon">⭐</div>
+          <div class="content">
+            <div class="title">推荐指数</div>
+            <div class="text">${starsHTML(a.score)} (${a.score}/5)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    ${contributors ? `<div class="modal-section"><h3>👥 核心贡献者</h3><div class="card-tags" style="margin-bottom:0">${contributors}</div></div>` : ''}
+    <div class="modal-actions">
+      <a class="primary" href="${item.url}" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9z"/></svg>
+        在 GitHub 查看
+      </a>
+    </div>
+  `;
+  modal.style.display = 'block';
+  document.getElementById('modalOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e.target === e.currentTarget) closeModalDirect();
+}
+
+function closeModalDirect() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModalDirect();
+});
+
+// ============ Tab ============
+
+function switchTab(key) {
+  currentTab = key;
+  buildTabs();
+  render();
+}
+
+// ============ Load ============
+
+const INLINE_DATA = {"weekly_new": [{"rank": 1, "full_name": "deepseek-ai/DeepSpec", "owner": "deepseek-ai", "name": "DeepSpec", "description": "DeepSpec: a full-stack codebase for training and evaluating speculative decoding algorithms", "language": "Python", "lang_color": "#3572A5", "stars": 3999, "forks": 336, "growth": 3999, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 1333.0, "url": "https://github.com/deepseek-ai/DeepSpec", "avatar_url": "https://avatars.githubusercontent.com/deepseek-ai", "license": "MIT", "open_issues": 11, "watchers": 3999}, {"rank": 2, "full_name": "Yu9191/wloc", "owner": "Yu9191", "name": "wloc", "description": "修改 Apple 网络定位（gs-loc）返回坐标 · 支持 Surge / Quantumult X / Loon / Stash · 快捷指令一键设置/恢复定位", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 1538, "forks": 198, "growth": 1538, "growth_type": "total", "topics": [], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 307.6, "url": "https://github.com/Yu9191/wloc", "avatar_url": "https://avatars.githubusercontent.com/Yu9191", "license": "N/A", "open_issues": 12, "watchers": 1538}, {"rank": 3, "full_name": "Krishnagangwal/CS-Fundamentals", "owner": "Krishnagangwal", "name": "CS-Fundamentals", "description": "Curated CS fundamentals for placement prep: DSA,Computer Networks, DBMS & SQL, OOPs, Operating Systems, System Design & Software Engineering", "language": "N/A", "lang_color": "#8b949e", "stars": 972, "forks": 70, "growth": 972, "growth_type": "total", "topics": [], "created_at": "2026-06-28", "days_old": 1, "stars_per_day": 972.0, "url": "https://github.com/Krishnagangwal/CS-Fundamentals", "avatar_url": "https://avatars.githubusercontent.com/Krishnagangwal", "license": "N/A", "open_issues": 0, "watchers": 972}, {"rank": 4, "full_name": "winsznx/theeleven", "owner": "winsznx", "name": "theeleven", "description": "Eleven autonomous AI agents open live football prop markets on X Layer — custom Uniswap v4 hook, gasless USDT0 staking.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 715, "forks": 2, "growth": 715, "growth_type": "total", "topics": ["ai-agents", "defi", "eip-3009", "erc-8257", "football", "foundry"], "created_at": "2026-06-25", "days_old": 4, "stars_per_day": 178.8, "url": "https://github.com/winsznx/theeleven", "avatar_url": "https://avatars.githubusercontent.com/winsznx", "license": "MIT", "open_issues": 0, "watchers": 715}, {"rank": 5, "full_name": "baairon/torlink", "owner": "baairon", "name": "torlink", "description": "A sleek, zero-setup torrent finder and downloader that lives right in your terminal.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 707, "forks": 40, "growth": 707, "growth_type": "total", "topics": ["downloader", "magnet-links", "p2p", "torrent", "torrent-client", "zero-configuration"], "created_at": "2026-06-25", "days_old": 4, "stars_per_day": 176.8, "url": "https://github.com/baairon/torlink", "avatar_url": "https://avatars.githubusercontent.com/baairon", "license": "MIT", "open_issues": 10, "watchers": 707}, {"rank": 6, "full_name": "benchflow-ai/awesome-evals", "owner": "benchflow-ai", "name": "awesome-evals", "description": "A curated, non-BS library of the best resources for building and evaluating AI agents — papers, blogs, talks, tools, benchmarks. Maintained by BenchFlow.", "language": "N/A", "lang_color": "#8b949e", "stars": 589, "forks": 42, "growth": 589, "growth_type": "total", "topics": ["agent-evaluation", "ai-agents", "awesome", "awesome-list", "benchmarks", "evals"], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 117.8, "url": "https://github.com/benchflow-ai/awesome-evals", "avatar_url": "https://avatars.githubusercontent.com/benchflow-ai", "license": "NOASSERTION", "open_issues": 2, "watchers": 589}, {"rank": 7, "full_name": "AlexandrosGounis/pdfx", "owner": "AlexandrosGounis", "name": "pdfx", "description": "An extension of the traditional PDF standard, allowing multiple files to be stored in a single file via metadata", "language": "TypeScript", "lang_color": "#3178c6", "stars": 569, "forks": 65, "growth": 569, "growth_type": "total", "topics": [], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 113.8, "url": "https://github.com/AlexandrosGounis/pdfx", "avatar_url": "https://avatars.githubusercontent.com/AlexandrosGounis", "license": "MIT", "open_issues": 0, "watchers": 569}, {"rank": 8, "full_name": "yynxxxxx/Codex-5.5-codex-instruct-5.5", "owner": "yynxxxxx", "name": "Codex-5.5-codex-instruct-5.5", "description": "", "language": "Python", "lang_color": "#3572A5", "stars": 538, "forks": 180, "growth": 538, "growth_type": "total", "topics": [], "created_at": "2026-06-28", "days_old": 1, "stars_per_day": 538.0, "url": "https://github.com/yynxxxxx/Codex-5.5-codex-instruct-5.5", "avatar_url": "https://avatars.githubusercontent.com/yynxxxxx", "license": "MIT", "open_issues": 2, "watchers": 538}, {"rank": 9, "full_name": "Pluviobyte/video-production-skills", "owner": "Pluviobyte", "name": "video-production-skills", "description": "Reusable AI video production skills library for creation, recreation, motion design, openers, and QA.", "language": "Python", "lang_color": "#3572A5", "stars": 452, "forks": 55, "growth": 452, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 150.7, "url": "https://github.com/Pluviobyte/video-production-skills", "avatar_url": "https://avatars.githubusercontent.com/Pluviobyte", "license": "N/A", "open_issues": 0, "watchers": 452}, {"rank": 10, "full_name": "CopilotKit/OpenTag", "owner": "CopilotKit", "name": "OpenTag", "description": "OpenTag", "language": "TypeScript", "lang_color": "#3178c6", "stars": 410, "forks": 46, "growth": 410, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 136.7, "url": "https://github.com/CopilotKit/OpenTag", "avatar_url": "https://avatars.githubusercontent.com/CopilotKit", "license": "MIT", "open_issues": 2, "watchers": 410}, {"rank": 11, "full_name": "tdeverx/contained-app", "owner": "tdeverx", "name": "contained-app", "description": "A native macOS app for Apple's Container CLI", "language": "Swift", "lang_color": "#F05138", "stars": 407, "forks": 16, "growth": 407, "growth_type": "total", "topics": ["apple-container", "apple-silicon", "containers", "devtools", "docker-alternative", "liquid-glass"], "created_at": "2026-06-25", "days_old": 4, "stars_per_day": 101.8, "url": "https://github.com/tdeverx/contained-app", "avatar_url": "https://avatars.githubusercontent.com/tdeverx", "license": "NOASSERTION", "open_issues": 9, "watchers": 407}, {"rank": 12, "full_name": "ricccrd/dd", "owner": "ricccrd", "name": "dd", "description": "", "language": "C", "lang_color": "#555555", "stars": 373, "forks": 0, "growth": 373, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 124.3, "url": "https://github.com/ricccrd/dd", "avatar_url": "https://avatars.githubusercontent.com/ricccrd", "license": "MIT", "open_issues": 0, "watchers": 373}, {"rank": 13, "full_name": "amplifthq/opentag", "owner": "amplifthq", "name": "opentag", "description": "Open-source @agent mentions for Slack and GitHub. OpenTag routes tagged requests to Codex, Claude Code, then returns results in thread.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 371, "forks": 34, "growth": 371, "growth_type": "total", "topics": ["agent-skills", "ai-agents", "claude", "codex", "github", "slack"], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 74.2, "url": "https://github.com/amplifthq/opentag", "avatar_url": "https://avatars.githubusercontent.com/amplifthq", "license": "MIT", "open_issues": 7, "watchers": 371}, {"rank": 14, "full_name": "downclash/clash", "owner": "downclash", "name": "clash", "description": "", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 369, "forks": 0, "growth": 369, "growth_type": "total", "topics": [], "created_at": "2026-06-27", "days_old": 2, "stars_per_day": 184.5, "url": "https://github.com/downclash/clash", "avatar_url": "https://avatars.githubusercontent.com/downclash", "license": "N/A", "open_issues": 0, "watchers": 369}, {"rank": 15, "full_name": "blknoiz0632/CandyDrop", "owner": "blknoiz0632", "name": "CandyDrop", "description": "Cut the rope. Feed the monster. Earn real Solana. A skill-based play-to-earn puzzle on @Solana — play, stack $CANDY, claim SOL. No wagers. Just skill.", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 358, "forks": 3, "growth": 358, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 119.3, "url": "https://github.com/blknoiz0632/CandyDrop", "avatar_url": "https://avatars.githubusercontent.com/blknoiz0632", "license": "N/A", "open_issues": 0, "watchers": 358}, {"rank": 16, "full_name": "cclank/lanshu-animated-architecture-diagram", "owner": "cclank", "name": "lanshu-animated-architecture-diagram", "description": "Premium hand-drawn animated architecture diagram Codex skill", "language": "Python", "lang_color": "#3572A5", "stars": 350, "forks": 45, "growth": 350, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 116.7, "url": "https://github.com/cclank/lanshu-animated-architecture-diagram", "avatar_url": "https://avatars.githubusercontent.com/cclank", "license": "MIT", "open_issues": 0, "watchers": 350}, {"rank": 17, "full_name": "slimopump/sillygoose", "owner": "slimopump", "name": "sillygoose", "description": "", "language": "N/A", "lang_color": "#8b949e", "stars": 328, "forks": 1, "growth": 328, "growth_type": "total", "topics": [], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 65.6, "url": "https://github.com/slimopump/sillygoose", "avatar_url": "https://avatars.githubusercontent.com/slimopump", "license": "N/A", "open_issues": 0, "watchers": 328}, {"rank": 18, "full_name": "PMTraderAdam/pm-copy-trader", "owner": "PMTraderAdam", "name": "pm-copy-trader", "description": "polymarket copytrading bot || polymarket copytradingbot || polymarket copy trading bot || polymarket copytrading bot || polymarket trading bot || polymarket trading bot", "language": "TypeScript", "lang_color": "#3178c6", "stars": 317, "forks": 596, "growth": 317, "growth_type": "total", "topics": ["bot", "copytrading", "polymarket", "polymarket-copy-trading-bot", "polymarket-copytrading-bot"], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 63.4, "url": "https://github.com/PMTraderAdam/pm-copy-trader", "avatar_url": "https://avatars.githubusercontent.com/PMTraderAdam", "license": "N/A", "open_issues": 0, "watchers": 317}, {"rank": 19, "full_name": "abundantbeing/hermes-browser-extension", "owner": "abundantbeing", "name": "hermes-browser-extension", "description": "Browser-native side panel for Hermes Agent — connect web context to your local Hermes runtime.", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 316, "forks": 26, "growth": 316, "growth_type": "total", "topics": ["ai-agent", "browser-extension", "chrome-extension", "edge-extension", "hermes-agent", "local-first"], "created_at": "2026-06-24", "days_old": 6, "stars_per_day": 52.7, "url": "https://github.com/abundantbeing/hermes-browser-extension", "avatar_url": "https://avatars.githubusercontent.com/abundantbeing", "license": "MIT", "open_issues": 0, "watchers": 316}, {"rank": 20, "full_name": "xxniiinxx/coinflip-casino-game", "owner": "xxniiinxx", "name": "coinflip-casino-game", "description": "A full-stack, peer-to-peer coinflip betting casino game on Solana. Players connect a wallet, create or join on-chain game rooms, and compete head-to-head for 2× the stake. The UI updates in real time over WebSockets, outcomes are resolved on-chain with Orao VRF, and the backend tracks rooms, chat, and match history in MongoDB. ", "language": "TypeScript", "lang_color": "#3178c6", "stars": 313, "forks": 202, "growth": 313, "growth_type": "total", "topics": ["anchor", "betting", "blockchain-game", "casino", "coinflip", "cryptocurrency"], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 104.3, "url": "https://github.com/xxniiinxx/coinflip-casino-game", "avatar_url": "https://avatars.githubusercontent.com/xxniiinxx", "license": "N/A", "open_issues": 0, "watchers": 313}, {"rank": 21, "full_name": "tutusagi/ai-fishing-game", "owner": "tutusagi", "name": "ai-fishing-game", "description": "🎣 给 AI 玩的确定性文字钓鱼小游戏 · 单文件零依赖 · 让你的 AI 伴侣来钓鱼", "language": "Python", "lang_color": "#3572A5", "stars": 313, "forks": 40, "growth": 313, "growth_type": "total", "topics": [], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 62.6, "url": "https://github.com/tutusagi/ai-fishing-game", "avatar_url": "https://avatars.githubusercontent.com/tutusagi", "license": "MIT", "open_issues": 4, "watchers": 313}, {"rank": 22, "full_name": "Einsia/Browser-BC", "owner": "Einsia", "name": "Browser-BC", "description": "Agent behavior clone for browser using, targeting general GUI using and distributed trajectory collecting.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 310, "forks": 27, "growth": 310, "growth_type": "total", "topics": [], "created_at": "2026-06-26", "days_old": 3, "stars_per_day": 103.3, "url": "https://github.com/Einsia/Browser-BC", "avatar_url": "https://avatars.githubusercontent.com/Einsia", "license": "N/A", "open_issues": 0, "watchers": 310}, {"rank": 23, "full_name": "offchainthoughts/Amber", "owner": "offchainthoughts", "name": "Amber", "description": "Bank the expensive compute once, then carry it offline as a single file that can prove it is what it claims to be.", "language": "Python", "lang_color": "#3572A5", "stars": 305, "forks": 151, "growth": 305, "growth_type": "total", "topics": [], "created_at": "2026-06-28", "days_old": 1, "stars_per_day": 305.0, "url": "https://github.com/offchainthoughts/Amber", "avatar_url": "https://avatars.githubusercontent.com/offchainthoughts", "license": "MIT", "open_issues": 0, "watchers": 305}, {"rank": 24, "full_name": "wlzh/dji-4g-vohive-mac", "owner": "wlzh", "name": "dji-4g-vohive-mac", "description": "在 Mac（Apple Silicon / Intel）上用 UTM 跑 Linux 虚拟机，把大疆 4G 模块（EG25-G）伪装成移远 Quectel EC25 并部署 vohive 平台的完整步骤", "language": "N/A", "lang_color": "#8b949e", "stars": 282, "forks": 50, "growth": 282, "growth_type": "total", "topics": [], "created_at": "2026-06-27", "days_old": 2, "stars_per_day": 141.0, "url": "https://github.com/wlzh/dji-4g-vohive-mac", "avatar_url": "https://avatars.githubusercontent.com/wlzh", "license": "N/A", "open_issues": 1, "watchers": 282}, {"rank": 25, "full_name": "uphiago/recon-skills", "owner": "uphiago", "name": "recon-skills", "description": "144 offensive security skills for recon and pentest. Field-validated techniques from 600+ targets across 45+ sectors. Updated with web enum, email sec, google dorks, cloud IAM, WordPress full compromise chains.", "language": "Python", "lang_color": "#3572A5", "stars": 279, "forks": 50, "growth": 279, "growth_type": "total", "topics": ["bug-bounty", "cloud-security", "cors-exploitation", "firebase-hacking", "hermes-agent", "jwt-attacks"], "created_at": "2026-06-24", "days_old": 5, "stars_per_day": 55.8, "url": "https://github.com/uphiago/recon-skills", "avatar_url": "https://avatars.githubusercontent.com/uphiago", "license": "N/A", "open_issues": 0, "watchers": 279}], "daily_hot": [{"rank": 1, "full_name": "simplex-chat/simplex-chat", "owner": "simplex-chat", "name": "simplex-chat", "description": "SimpleX - the first messaging network operating without user identifiers of any kind - 100% private by design! iOS, Android and desktop apps 📱!", "language": "Haskell", "lang_color": "#5e5086", "stars": 16719, "forks": 966, "growth": 0, "growth_type": "day", "contributors": ["epoberezkin", "spaced4ndy", "avently", "shumvgolove", "mlanp"], "url": "https://github.com/simplex-chat/simplex-chat", "avatar_url": "https://avatars.githubusercontent.com/simplex-chat"}, {"rank": 2, "full_name": "msitarzewski/agency-agents", "owner": "msitarzewski", "name": "agency-agents", "description": "A complete AI agency at your fingertips - From frontend wizards to Reddit community ninjas, from whimsy injectors to reality checkers. Each agent is a specialized expert with personality, processes, and proven deliverables.", "language": "Shell", "lang_color": "#89e051", "stars": 119101, "forks": 19496, "growth": 0, "growth_type": "day", "contributors": ["msitarzewski", "claude", "epowelljr", "4shil", "hedonnn"], "url": "https://github.com/msitarzewski/agency-agents", "avatar_url": "https://avatars.githubusercontent.com/msitarzewski"}, {"rank": 3, "full_name": "cupy/cupy", "owner": "cupy", "name": "cupy", "description": "NumPy & SciPy for GPU", "language": "Python", "lang_color": "#3572A5", "stars": 11864, "forks": 1083, "growth": 0, "growth_type": "day", "contributors": ["kmaehashi", "leofang", "okuta", "unnonouno", "takagi"], "url": "https://github.com/cupy/cupy", "avatar_url": "https://avatars.githubusercontent.com/cupy"}, {"rank": 4, "full_name": "altic-dev/FluidVoice", "owner": "altic-dev", "name": "FluidVoice", "description": "FluidVoice - Fastest macOS Offline Dictation app - Voice to Text fully Local. One ⭐ takes us a long way :))", "language": "Swift", "lang_color": "#F05138", "stars": 4443, "forks": 279, "growth": 0, "growth_type": "day", "contributors": ["altic-dev", "grohith327", "claude", "BarathwajAnandan", "yelloduxx"], "url": "https://github.com/altic-dev/FluidVoice", "avatar_url": "https://avatars.githubusercontent.com/altic-dev"}, {"rank": 5, "full_name": "soxoj/maigret", "owner": "soxoj", "name": "maigret", "description": "🕵️‍♂️ Collect a dossier on a person by username from 3000+ sites", "language": "Python", "lang_color": "#3572A5", "stars": 34444, "forks": 2605, "growth": 0, "growth_type": "day", "contributors": ["soxoj", "dependabot", "kustermariocoding", "Copilot", "fen0s"], "url": "https://github.com/soxoj/maigret", "avatar_url": "https://avatars.githubusercontent.com/soxoj"}, {"rank": 6, "full_name": "commaai/openpilot", "owner": "commaai", "name": "openpilot", "description": "openpilot is an operating system for robotics. Currently, it upgrades the driver assistance system on 300+ supported cars.", "language": "Python", "lang_color": "#3572A5", "stars": 62801, "forks": 11112, "growth": 0, "growth_type": "day", "contributors": ["adeebshihadeh", "sshane", "deanlee", "pd0wm", "haraschax"], "url": "https://github.com/commaai/openpilot", "avatar_url": "https://avatars.githubusercontent.com/commaai"}, {"rank": 7, "full_name": "ripienaar/free-for-dev", "owner": "ripienaar", "name": "free-for-dev", "description": "A list of SaaS, PaaS and IaaS offerings that have free tiers of interest to devops and infradev", "language": "HTML", "lang_color": "#e34c26", "stars": 126805, "forks": 13265, "growth": 0, "growth_type": "day", "contributors": ["ripienaar", "FatGrizzly", "Skxxtz", "thispsj", "TraderStf"], "url": "https://github.com/ripienaar/free-for-dev", "avatar_url": "https://avatars.githubusercontent.com/ripienaar"}, {"rank": 8, "full_name": "logto-io/logto", "owner": "logto-io", "name": "logto", "description": "🧑‍🚀 Authentication and authorization infrastructure for SaaS and AI apps, built on OIDC and OAuth 2.1 with multi-tenancy, SSO, and RBAC.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 12732, "forks": 871, "growth": 0, "growth_type": "day", "contributors": ["gao-sun", "simeng-li", "charIeszhao", "xiaoyijun", "wangsijie"], "url": "https://github.com/logto-io/logto", "avatar_url": "https://avatars.githubusercontent.com/logto-io"}, {"rank": 9, "full_name": "xbtlin/ai-berkshire", "owner": "xbtlin", "name": "ai-berkshire", "description": "AI 时代的伯克希尔：基于 Claude Code / Codex 的价值投资研究框架。巴菲特·芒格·段永平·李录四大师方法论 + 多Agent并行研究。| AI-era Berkshire: a value investing research framework built for Claude Code / Codex. 4 masters' methodologies + multi-agent adversarial analysis.", "language": "Python", "lang_color": "#3572A5", "stars": 6767, "forks": 877, "growth": 0, "growth_type": "day", "contributors": ["claude", "xbtlin", "CooperSheroy"], "url": "https://github.com/xbtlin/ai-berkshire", "avatar_url": "https://avatars.githubusercontent.com/xbtlin"}, {"rank": 10, "full_name": "browser-use/video-use", "owner": "browser-use", "name": "video-use", "description": "Edit videos with coding agents", "language": "Python", "lang_color": "#3572A5", "stars": 12012, "forks": 1573, "growth": 0, "growth_type": "day", "contributors": ["gregpr07", "claude", "antoinersx", "ShawnPana", "miguel-heygen"], "url": "https://github.com/browser-use/video-use", "avatar_url": "https://avatars.githubusercontent.com/browser-use"}, {"rank": 11, "full_name": "Unclecheng-li/VulnClaw", "owner": "Unclecheng-li", "name": "VulnClaw", "description": "基于 AI Agent + MCP 工具链 + 渗透 Skill 编排， 配合大语言模型， 自然语言输入 → 自动完成「信息收集 → 漏洞发现 → 漏洞利用 → 报告生成」全流程。", "language": "Python", "lang_color": "#3572A5", "stars": 1210, "forks": 176, "growth": 0, "growth_type": "day", "contributors": ["Unclecheng-li", "ww455", "Attack-Phantom", "Nyaecho", "sjkxq"], "url": "https://github.com/Unclecheng-li/VulnClaw", "avatar_url": "https://avatars.githubusercontent.com/Unclecheng-li"}, {"rank": 12, "full_name": "0xNyk/council-of-high-intelligence", "owner": "0xNyk", "name": "council-of-high-intelligence", "description": "18 AI personas deliberate your hardest decisions across multiple LLM providers. Aristotle, Feynman, Kahneman, Torvalds & more — structured multi-round deliberation with genuine model diversity. One command: /council", "language": "Shell", "lang_color": "#89e051", "stars": 1968, "forks": 205, "growth": 0, "growth_type": "day", "contributors": ["0xNyk", "miakhan", "Alpsource", "SelahattinSert"], "url": "https://github.com/0xNyk/council-of-high-intelligence", "avatar_url": "https://avatars.githubusercontent.com/0xNyk"}, {"rank": 13, "full_name": "HKUDS/Vibe-Trading", "owner": "HKUDS", "name": "Vibe-Trading", "description": "\"Vibe-Trading: Your Personal Trading Agent\"", "language": "Python", "lang_color": "#3572A5", "stars": 15177, "forks": 2693, "growth": 0, "growth_type": "day", "contributors": ["warren618", "Teerapat-Vatpitak", "shadowinlife", "Robin1987China", "mvanhorn"], "url": "https://github.com/HKUDS/Vibe-Trading", "avatar_url": "https://avatars.githubusercontent.com/HKUDS"}, {"rank": 14, "full_name": "refactoringhq/tolaria", "owner": "refactoringhq", "name": "tolaria", "description": "Desktop app to manage markdown knowledge bases", "language": "TypeScript", "lang_color": "#3178c6", "stars": 17568, "forks": 1205, "growth": 0, "growth_type": "day", "contributors": ["LucaRonin", "github-actions", "claude", "evolanakis", "riipandi"], "url": "https://github.com/refactoringhq/tolaria", "avatar_url": "https://avatars.githubusercontent.com/refactoringhq"}, {"rank": 15, "full_name": "veracrypt/VeraCrypt", "owner": "veracrypt", "name": "VeraCrypt", "description": "Disk encryption with strong security based on TrueCrypt", "language": "C", "lang_color": "#555555", "stars": 10517, "forks": 1232, "growth": 0, "growth_type": "day", "contributors": ["idrassi", "Jertzukka", "sandakersmann", "Patriccollu", "Matthaiks"], "url": "https://github.com/veracrypt/VeraCrypt", "avatar_url": "https://avatars.githubusercontent.com/veracrypt"}], "weekly_hot": [{"rank": 1, "full_name": "calesthio/OpenMontage", "owner": "calesthio", "name": "OpenMontage", "description": "World's first open-source, agentic video production system. 12 pipelines, 52 tools, 500+ agent skills. Turn your AI coding assistant into a full video production studio.", "language": "Python", "lang_color": "#3572A5", "stars": 28752, "forks": 3212, "growth": 17483, "growth_type": "week", "contributors": ["calesthio", "claude", "0xDevNinja", "martimramos", "itsuzef"], "url": "https://github.com/calesthio/OpenMontage", "avatar_url": "https://avatars.githubusercontent.com/calesthio"}, {"rank": 2, "full_name": "DeusData/codebase-memory-mcp", "owner": "DeusData", "name": "codebase-memory-mcp", "description": "High-performance code intelligence MCP server. Indexes codebases into a persistent knowledge graph — average repo in milliseconds. 158 languages, sub-ms queries, 99% fewer tokens. Single static binary, zero dependencies.", "language": "C", "lang_color": "#555555", "stars": 21599, "forks": 1555, "growth": 9899, "growth_type": "week", "contributors": ["DeusData", "claude", "shanemccarron-maker", "dependabot", "dLo999"], "url": "https://github.com/DeusData/codebase-memory-mcp", "avatar_url": "https://avatars.githubusercontent.com/DeusData"}, {"rank": 3, "full_name": "google-labs-code/design.md", "owner": "google-labs-code", "name": "design.md", "description": "A format specification for describing a visual identity to coding agents. DESIGN.md gives agents a persistent, structured understanding of a design system.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 23249, "forks": 1835, "growth": 7104, "growth_type": "week", "contributors": ["davideast", "xkxx", "mvanhorn", "tejas100", "dalmaer"], "url": "https://github.com/google-labs-code/design.md", "avatar_url": "https://avatars.githubusercontent.com/google-labs-code"}, {"rank": 4, "full_name": "simplex-chat/simplex-chat", "owner": "simplex-chat", "name": "simplex-chat", "description": "SimpleX - the first messaging network operating without user identifiers of any kind - 100% private by design! iOS, Android and desktop apps 📱!", "language": "Haskell", "lang_color": "#5e5086", "stars": 16719, "forks": 966, "growth": 4847, "growth_type": "week", "contributors": ["epoberezkin", "spaced4ndy", "avently", "shumvgolove", "mlanp"], "url": "https://github.com/simplex-chat/simplex-chat", "avatar_url": "https://avatars.githubusercontent.com/simplex-chat"}, {"rank": 5, "full_name": "kunchenguid/no-mistakes", "owner": "kunchenguid", "name": "no-mistakes", "description": "git push no-mistakes", "language": "Go", "lang_color": "#00ADD8", "stars": 4351, "forks": 244, "growth": 2677, "growth_type": "week", "contributors": ["kunchenguid", "github-actions", "e-jung", "claude", "ghyghoo8"], "url": "https://github.com/kunchenguid/no-mistakes", "avatar_url": "https://avatars.githubusercontent.com/kunchenguid"}, {"rank": 6, "full_name": "JCodesMore/ai-website-cloner-template", "owner": "JCodesMore", "name": "ai-website-cloner-template", "description": "Clone any website with one command using AI coding agents", "language": "TypeScript", "lang_color": "#3178c6", "stars": 23560, "forks": 3352, "growth": 5937, "growth_type": "week", "contributors": ["JCodesMore", "claude", "oz-agent", "rishikeshmanohar", "SABUJ123472"], "url": "https://github.com/JCodesMore/ai-website-cloner-template", "avatar_url": "https://avatars.githubusercontent.com/JCodesMore"}, {"rank": 7, "full_name": "interviewstreet/hiring-agent", "owner": "interviewstreet", "name": "hiring-agent", "description": "AI agent to evaluate and score resumes.", "language": "Python", "lang_color": "#3572A5", "stars": 3813, "forks": 769, "growth": 2233, "growth_type": "week", "contributors": ["sp2hari", "anxkhn-hacker", "kaushalkrgupta02", "G26karthik", "singla-rhydham"], "url": "https://github.com/interviewstreet/hiring-agent", "avatar_url": "https://avatars.githubusercontent.com/interviewstreet"}, {"rank": 8, "full_name": "ZhuLinsen/daily_stock_analysis", "owner": "ZhuLinsen", "name": "daily_stock_analysis", "description": "LLM 驱动的多市场股票智能分析系统：多源行情、实时新闻、决策看板与自动推送，支持零成本定时运行。 LLM-powered multi-market stock analysis system with multi-source market data, real-time news, decision dashboard, automated notifications, and cost-free scheduled runs.", "language": "Python", "lang_color": "#3572A5", "stars": 51902, "forks": 45051, "growth": 6297, "growth_type": "week", "contributors": ["ZhuLinsen", "massif-01", "freesme", "adminlove520", "Activer007"], "url": "https://github.com/ZhuLinsen/daily_stock_analysis", "avatar_url": "https://avatars.githubusercontent.com/ZhuLinsen"}, {"rank": 9, "full_name": "stablyai/orca", "owner": "stablyai", "name": "orca", "description": "Orca is the ADE for working with a fleet of parallel agents. Run any coding agent with your own subscription. Available on desktop and mobile.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 9164, "forks": 629, "growth": 3047, "growth_type": "week", "contributors": ["nwparker", "AmethystLiang", "orca-ide", "Jinwoo-H", "brennanb2025"], "url": "https://github.com/stablyai/orca", "avatar_url": "https://avatars.githubusercontent.com/stablyai"}, {"rank": 10, "full_name": "Panniantong/Agent-Reach", "owner": "Panniantong", "name": "Agent-Reach", "description": "Give your AI agent eyes to see the entire internet. Read & search Twitter, Reddit, YouTube, GitHub, Bilibili, XiaoHongShu — one CLI, zero API fees.", "language": "Python", "lang_color": "#3572A5", "stars": 45933, "forks": 3635, "growth": 7928, "growth_type": "week", "contributors": ["Panniantong", "claude", "nyxst4ck", "kadaliao", "hymansun"], "url": "https://github.com/Panniantong/Agent-Reach", "avatar_url": "https://avatars.githubusercontent.com/Panniantong"}, {"rank": 11, "full_name": "alibaba/page-agent", "owner": "alibaba", "name": "page-agent", "description": "JavaScript in-page GUI agent. Control web interfaces with natural language.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 20636, "forks": 1772, "growth": 1858, "growth_type": "week", "contributors": ["gaomeng1900", "dependabot", "Copilot", "JasonOA888", "linked-danis"], "url": "https://github.com/alibaba/page-agent", "avatar_url": "https://avatars.githubusercontent.com/alibaba"}, {"rank": 12, "full_name": "mukul975/Anthropic-Cybersecurity-Skills", "owner": "mukul975", "name": "Anthropic-Cybersecurity-Skills", "description": "817 structured cybersecurity skills for AI agents · Mapped to 6 frameworks: MITRE ATT&CK, NIST CSF 2.0, MITRE ATLAS, D3FEND, NIST AI RMF & MITRE F3 (Fight Fraud) · agentskills.io standard · Works with Claude Code, GitHub Copilot, Codex CLI, Cursor, Gemini CLI & 20+ platforms · 29 security domains · Apache 2.0", "language": "Python", "lang_color": "#3572A5", "stars": 23130, "forks": 2629, "growth": 4735, "growth_type": "week", "contributors": ["mukul975", "juliosuas", "claude", "andrewibrah", "ioxoi"], "url": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills", "avatar_url": "https://avatars.githubusercontent.com/mukul975"}, {"rank": 13, "full_name": "palmier-io/palmier-pro", "owner": "palmier-io", "name": "palmier-pro", "description": "macOS video editor built for AI", "language": "Swift", "lang_color": "#F05138", "stars": 9555, "forks": 676, "growth": 2797, "growth_type": "week", "contributors": ["htin1", "mricopeng", "Ti-03", "cursoragent", "takefy-dev"], "url": "https://github.com/palmier-io/palmier-pro", "avatar_url": "https://avatars.githubusercontent.com/palmier-io"}, {"rank": 14, "full_name": "BuilderIO/agent-native", "owner": "BuilderIO", "name": "agent-native", "description": "A framework for building agent-native applications.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 3095, "forks": 302, "growth": 1679, "growth_type": "week", "contributors": ["steve8708", "github-actions", "builder-io-integration", "builderio-bot", "zuchka"], "url": "https://github.com/BuilderIO/agent-native", "avatar_url": "https://avatars.githubusercontent.com/BuilderIO"}, {"rank": 15, "full_name": "aws/agent-toolkit-for-aws", "owner": "aws", "name": "agent-toolkit-for-aws", "description": "Official, AWS-supported MCP servers, skills, and plugins to help AI agents build on AWS", "language": "Python", "lang_color": "#3572A5", "stars": 1612, "forks": 133, "growth": 648, "growth_type": "week", "contributors": ["arnewouters", "rshevchuk-git", "krishmakochhar", "bfreiberg", "dependabot"], "url": "https://github.com/aws/agent-toolkit-for-aws", "avatar_url": "https://avatars.githubusercontent.com/aws"}, {"rank": 16, "full_name": "topoteretes/cognee", "owner": "topoteretes", "name": "cognee", "description": "Cognee is the open-source AI memory platform for agents. Give your AI agents persistent long-term memory across sessions with a self-hosted knowledge graph engine.", "language": "Python", "lang_color": "#3572A5", "stars": 25701, "forks": 2363, "growth": 6335, "growth_type": "week", "contributors": ["Vasilije1990", "dexters1", "hajdul88", "borisarzentar", "claude"], "url": "https://github.com/topoteretes/cognee", "avatar_url": "https://avatars.githubusercontent.com/topoteretes"}, {"rank": 17, "full_name": "NanmiCoder/MediaCrawler", "owner": "NanmiCoder", "name": "MediaCrawler", "description": "小红书笔记 | 评论爬虫、抖音视频 | 评论爬虫、快手视频 | 评论爬虫、B 站视频 ｜ 评论爬虫、微博帖子 ｜ 评论爬虫、百度贴吧帖子 ｜ 百度贴吧评论回复爬虫 | 知乎问答文章｜评论爬虫", "language": "Python", "lang_color": "#3572A5", "stars": 54290, "forks": 11066, "growth": 2642, "growth_type": "week", "contributors": ["NanmiCoder", "2513502304", "gaoxiaobei", "persist-1", "claude"], "url": "https://github.com/NanmiCoder/MediaCrawler", "avatar_url": "https://avatars.githubusercontent.com/NanmiCoder"}, {"rank": 18, "full_name": "Stirling-Tools/Stirling-PDF", "owner": "Stirling-Tools", "name": "Stirling-PDF", "description": "#1 PDF Application on GitHub that lets you edit PDFs on any device anywhere", "language": "Java", "lang_color": "#b07219", "stars": 85234, "forks": 7396, "growth": 2717, "growth_type": "week", "contributors": ["Frooodle", "Ludy87", "dependabot", "jbrunton96", "reecebrowne"], "url": "https://github.com/Stirling-Tools/Stirling-PDF", "avatar_url": "https://avatars.githubusercontent.com/Stirling-Tools"}, {"rank": 19, "full_name": "koala73/worldmonitor", "owner": "koala73", "name": "worldmonitor", "description": "Real-time global intelligence dashboard. AI-powered news aggregation, geopolitical monitoring, and infrastructure tracking in a unified situational awareness interface", "language": "TypeScript", "lang_color": "#3178c6", "stars": 60943, "forks": 9487, "growth": 2397, "growth_type": "week", "contributors": ["koala73", "claude", "SebastienMelki", "NewCoder3294", "lspassos1"], "url": "https://github.com/koala73/worldmonitor", "avatar_url": "https://avatars.githubusercontent.com/koala73"}, {"rank": 20, "full_name": "jamiepine/voicebox", "owner": "jamiepine", "name": "voicebox", "description": "The open-source AI voice studio. Clone, dictate, create.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 35957, "forks": 4307, "growth": 3884, "growth_type": "week", "contributors": ["jamiepine", "claude", "tomasmach", "mvanhorn", "selop"], "url": "https://github.com/jamiepine/voicebox", "avatar_url": "https://avatars.githubusercontent.com/jamiepine"}, {"rank": 21, "full_name": "penpot/penpot", "owner": "penpot", "name": "penpot", "description": "Penpot: The open-source design tool for design and code collaboration", "language": "Clojure", "lang_color": "#8b949e", "stars": 54607, "forks": 3553, "growth": 1950, "growth_type": "week", "contributors": ["niwinz", "Alotor", "superalex", "hirunatan", "EvaMarco"], "url": "https://github.com/penpot/penpot", "avatar_url": "https://avatars.githubusercontent.com/penpot"}], "monthly_hot": [{"rank": 1, "full_name": "apple/container", "owner": "apple", "name": "container", "description": "A tool for creating and running Linux containers using lightweight virtual machines on a Mac. It is written in Swift, and optimized for Apple silicon.", "language": "Swift", "lang_color": "#F05138", "stars": 44798, "forks": 1324, "growth": 18123, "growth_type": "month", "contributors": ["jglogan", "katiewasnothere", "dcantah", "dkovba", "realrajaryan"], "url": "https://github.com/apple/container", "avatar_url": "https://avatars.githubusercontent.com/apple"}, {"rank": 2, "full_name": "DeusData/codebase-memory-mcp", "owner": "DeusData", "name": "codebase-memory-mcp", "description": "High-performance code intelligence MCP server. Indexes codebases into a persistent knowledge graph — average repo in milliseconds. 158 languages, sub-ms queries, 99% fewer tokens. Single static binary, zero dependencies.", "language": "C", "lang_color": "#555555", "stars": 21599, "forks": 1555, "growth": 18196, "growth_type": "month", "contributors": ["DeusData", "claude", "shanemccarron-maker", "dependabot", "dLo999"], "url": "https://github.com/DeusData/codebase-memory-mcp", "avatar_url": "https://avatars.githubusercontent.com/DeusData"}, {"rank": 3, "full_name": "calesthio/OpenMontage", "owner": "calesthio", "name": "OpenMontage", "description": "World's first open-source, agentic video production system. 12 pipelines, 52 tools, 500+ agent skills. Turn your AI coding assistant into a full video production studio.", "language": "Python", "lang_color": "#3572A5", "stars": 28752, "forks": 3212, "growth": 24187, "growth_type": "month", "contributors": ["calesthio", "claude", "0xDevNinja", "martimramos", "itsuzef"], "url": "https://github.com/calesthio/OpenMontage", "avatar_url": "https://avatars.githubusercontent.com/calesthio"}, {"rank": 4, "full_name": "Panniantong/Agent-Reach", "owner": "Panniantong", "name": "Agent-Reach", "description": "Give your AI agent eyes to see the entire internet. Read & search Twitter, Reddit, YouTube, GitHub, Bilibili, XiaoHongShu — one CLI, zero API fees.", "language": "Python", "lang_color": "#3572A5", "stars": 45933, "forks": 3635, "growth": 25059, "growth_type": "month", "contributors": ["Panniantong", "claude", "nyxst4ck", "kadaliao", "hymansun"], "url": "https://github.com/Panniantong/Agent-Reach", "avatar_url": "https://avatars.githubusercontent.com/Panniantong"}, {"rank": 5, "full_name": "mvanhorn/last30days-skill", "owner": "mvanhorn", "name": "last30days-skill", "description": "AI agent skill that researches any topic across Reddit, X, YouTube, HN, Polymarket, and the web - then synthesizes a grounded summary", "language": "Python", "lang_color": "#3572A5", "stars": 47707, "forks": 3948, "growth": 21128, "growth_type": "month", "contributors": ["mvanhorn", "tmchow", "claude", "j-sperling", "23241a6749"], "url": "https://github.com/mvanhorn/last30days-skill", "avatar_url": "https://avatars.githubusercontent.com/mvanhorn"}, {"rank": 6, "full_name": "iptv-org/iptv", "owner": "iptv-org", "name": "iptv", "description": "Collection of publicly available IPTV channels from all over the world", "language": "TypeScript", "lang_color": "#3178c6", "stars": 129353, "forks": 7157, "growth": 13028, "growth_type": "month", "contributors": ["freearhey", "iptv-bot", "BellezaEmporium", "Dum4G", "UltraHDR"], "url": "https://github.com/iptv-org/iptv", "avatar_url": "https://avatars.githubusercontent.com/iptv-org"}, {"rank": 7, "full_name": "phuryn/pm-skills", "owner": "phuryn", "name": "pm-skills", "description": "PM Skills Marketplace: 100+ agentic skills, commands, and plugins — from discovery to strategy, execution, launch, and growth.", "language": "N/A", "lang_color": "#8b949e", "stars": 21725, "forks": 2193, "growth": 10053, "growth_type": "month", "contributors": ["phuryn", "claude"], "url": "https://github.com/phuryn/pm-skills", "avatar_url": "https://avatars.githubusercontent.com/phuryn"}, {"rank": 8, "full_name": "lfnovo/open-notebook", "owner": "lfnovo", "name": "open-notebook", "description": "An Open Source implementation of Notebook LM with more flexibility and features", "language": "TypeScript", "lang_color": "#3178c6", "stars": 34002, "forks": 3796, "growth": 10212, "growth_type": "month", "contributors": ["lfnovo", "dependabot", "claude", "ProfTrader", "xeader"], "url": "https://github.com/lfnovo/open-notebook", "avatar_url": "https://avatars.githubusercontent.com/lfnovo"}, {"rank": 9, "full_name": "harry0703/MoneyPrinterTurbo", "owner": "harry0703", "name": "MoneyPrinterTurbo", "description": "利用AI大模型，一键生成高清短视频 Generate short videos with one click using AI LLM.", "language": "Python", "lang_color": "#3572A5", "stars": 94221, "forks": 13671, "growth": 26117, "growth_type": "month", "contributors": ["harry0703", "yyhhyyyyyy", "vuisme", "claude", "KevinZhang19870314"], "url": "https://github.com/harry0703/MoneyPrinterTurbo", "avatar_url": "https://avatars.githubusercontent.com/harry0703"}, {"rank": 10, "full_name": "Leonxlnx/taste-skill", "owner": "Leonxlnx", "name": "taste-skill", "description": "Taste-Skill - gives your AI good taste. stops the AI from generating boring, generic slop", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 53317, "forks": 3671, "growth": 25764, "growth_type": "month", "contributors": ["Leonxlnx", "cursoragent", "claude", "luojiyin1987", "jkk442"], "url": "https://github.com/Leonxlnx/taste-skill", "avatar_url": "https://avatars.githubusercontent.com/Leonxlnx"}, {"rank": 11, "full_name": "simplex-chat/simplex-chat", "owner": "simplex-chat", "name": "simplex-chat", "description": "SimpleX - the first messaging network operating without user identifiers of any kind - 100% private by design! iOS, Android and desktop apps 📱!", "language": "Haskell", "lang_color": "#5e5086", "stars": 16719, "forks": 966, "growth": 5025, "growth_type": "month", "contributors": ["epoberezkin", "spaced4ndy", "avently", "shumvgolove", "mlanp"], "url": "https://github.com/simplex-chat/simplex-chat", "avatar_url": "https://avatars.githubusercontent.com/simplex-chat"}, {"rank": 12, "full_name": "openai/plugins", "owner": "openai", "name": "plugins", "description": "OpenAI Plugins", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 3787, "forks": 436, "growth": 2496, "growth_type": "month", "contributors": ["cching-openai", "ashwinm-oai", "Aismit", "vb-openai", "gverma-openai"], "url": "https://github.com/openai/plugins", "avatar_url": "https://avatars.githubusercontent.com/openai"}, {"rank": 13, "full_name": "asgeirtj/system_prompts_leaks", "owner": "asgeirtj", "name": "system_prompts_leaks", "description": "Extracted system prompts from Anthropic - Claude Fable 5, Opus 4.8, Claude Code, Claude Design. OpenAI - ChatGPT 5.5 Thinking, GPT 5.5 Instant, Codex. Google - Gemini 3.5 Flash, 3.1 Pro, Antigravity. xAI - Grok, Cursor, Copilot, VS Code, Perplexity, and more. Updated regularly.", "language": "JavaScript", "lang_color": "#f1e05a", "stars": 47151, "forks": 7695, "growth": 6293, "growth_type": "month", "contributors": ["asgeirtj", "claude", "awrreny", "anonymous619259", "lcebot"], "url": "https://github.com/asgeirtj/system_prompts_leaks", "avatar_url": "https://avatars.githubusercontent.com/asgeirtj"}, {"rank": 14, "full_name": "microsoft/markitdown", "owner": "microsoft", "name": "markitdown", "description": "Python tool for converting files and office documents to Markdown.", "language": "Python", "lang_color": "#3572A5", "stars": 161318, "forks": 11347, "growth": 32813, "growth_type": "month", "contributors": ["afourney", "gagb", "sugatoray", "PetrAPConsulting", "l-lumin"], "url": "https://github.com/microsoft/markitdown", "avatar_url": "https://avatars.githubusercontent.com/microsoft"}, {"rank": 15, "full_name": "stablyai/orca", "owner": "stablyai", "name": "orca", "description": "Orca is the ADE for working with a fleet of parallel agents. Run any coding agent with your own subscription. Available on desktop and mobile.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 9164, "forks": 629, "growth": 5358, "growth_type": "month", "contributors": ["nwparker", "AmethystLiang", "orca-ide", "Jinwoo-H", "brennanb2025"], "url": "https://github.com/stablyai/orca", "avatar_url": "https://avatars.githubusercontent.com/stablyai"}, {"rank": 16, "full_name": "ogulcancelik/herdr", "owner": "ogulcancelik", "name": "herdr", "description": "agent multiplexer that lives in your terminal.", "language": "Rust", "lang_color": "#dea584", "stars": 8562, "forks": 518, "growth": 5416, "growth_type": "month", "contributors": ["ogulcancelik", "github-actions", "kangal-bot", "Golden-Pigeon", "othavi0"], "url": "https://github.com/ogulcancelik/herdr", "avatar_url": "https://avatars.githubusercontent.com/ogulcancelik"}, {"rank": 17, "full_name": "mukul975/Anthropic-Cybersecurity-Skills", "owner": "mukul975", "name": "Anthropic-Cybersecurity-Skills", "description": "817 structured cybersecurity skills for AI agents · Mapped to 6 frameworks: MITRE ATT&CK, NIST CSF 2.0, MITRE ATLAS, D3FEND, NIST AI RMF & MITRE F3 (Fight Fraud) · agentskills.io standard · Works with Claude Code, GitHub Copilot, Codex CLI, Cursor, Gemini CLI & 20+ platforms · 29 security domains · Apache 2.0", "language": "Python", "lang_color": "#3572A5", "stars": 23130, "forks": 2629, "growth": 11231, "growth_type": "month", "contributors": ["mukul975", "juliosuas", "claude", "andrewibrah", "ioxoi"], "url": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills", "avatar_url": "https://avatars.githubusercontent.com/mukul975"}, {"rank": 18, "full_name": "tashfeenahmed/freellmapi", "owner": "tashfeenahmed", "name": "freellmapi", "description": "OpenAI-compatible proxy that stacks the free tiers of 16 LLM providers (~1.7B tokens/month) behind one /v1 endpoint — plus any custom OpenAI-compatible endpoint. Smart routing, automatic failover, encrypted keys. Personal experimentation only.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 14069, "forks": 2087, "growth": 7821, "growth_type": "month", "contributors": ["tashfeenahmed", "claude", "Tazrif-Raim", "nordbyte", "jasnoorgill"], "url": "https://github.com/tashfeenahmed/freellmapi", "avatar_url": "https://avatars.githubusercontent.com/tashfeenahmed"}, {"rank": 19, "full_name": "can1357/oh-my-pi", "owner": "can1357", "name": "oh-my-pi", "description": "⌥ AI Coding agent for the terminal — hash-anchored edits, optimized tool harness, LSP, Python, browser, subagents, and more", "language": "TypeScript", "lang_color": "#3178c6", "stars": 15178, "forks": 1348, "growth": 6867, "growth_type": "month", "contributors": ["can1357", "badlogic", "roboomp", "metaphorics", "oldschoola"], "url": "https://github.com/can1357/oh-my-pi", "avatar_url": "https://avatars.githubusercontent.com/can1357"}, {"rank": 20, "full_name": "Open-LLM-VTuber/Open-LLM-VTuber", "owner": "Open-LLM-VTuber", "name": "Open-LLM-VTuber", "description": "Talk to any LLM with hands-free voice interaction, voice interruption, and Live2D taking face running locally across platforms", "language": "Python", "lang_color": "#3572A5", "stars": 12156, "forks": 1410, "growth": 4291, "growth_type": "month", "contributors": ["t41372", "ylxmf2005", "lozion203", "Y0oMu", "HITHZQ"], "url": "https://github.com/Open-LLM-VTuber/Open-LLM-VTuber", "avatar_url": "https://avatars.githubusercontent.com/Open-LLM-VTuber"}], "star_surging": [{"rank": 1, "full_name": "calesthio/OpenMontage", "owner": "calesthio", "name": "OpenMontage", "description": "World's first open-source, agentic video production system. 12 pipelines, 52 tools, 500+ agent skills. Turn your AI coding assistant into a full video production studio.", "language": "Python", "lang_color": "#3572A5", "stars": 28752, "forks": 3212, "growth": 17483, "growth_type": "week", "contributors": ["calesthio", "claude", "0xDevNinja", "martimramos", "itsuzef"], "url": "https://github.com/calesthio/OpenMontage", "avatar_url": "https://avatars.githubusercontent.com/calesthio"}, {"rank": 2, "full_name": "DeusData/codebase-memory-mcp", "owner": "DeusData", "name": "codebase-memory-mcp", "description": "High-performance code intelligence MCP server. Indexes codebases into a persistent knowledge graph — average repo in milliseconds. 158 languages, sub-ms queries, 99% fewer tokens. Single static binary, zero dependencies.", "language": "C", "lang_color": "#555555", "stars": 21599, "forks": 1555, "growth": 9899, "growth_type": "week", "contributors": ["DeusData", "claude", "shanemccarron-maker", "dependabot", "dLo999"], "url": "https://github.com/DeusData/codebase-memory-mcp", "avatar_url": "https://avatars.githubusercontent.com/DeusData"}, {"rank": 3, "full_name": "google-labs-code/design.md", "owner": "google-labs-code", "name": "design.md", "description": "A format specification for describing a visual identity to coding agents. DESIGN.md gives agents a persistent, structured understanding of a design system.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 23249, "forks": 1835, "growth": 7104, "growth_type": "week", "contributors": ["davideast", "xkxx", "mvanhorn", "tejas100", "dalmaer"], "url": "https://github.com/google-labs-code/design.md", "avatar_url": "https://avatars.githubusercontent.com/google-labs-code"}, {"rank": 4, "full_name": "simplex-chat/simplex-chat", "owner": "simplex-chat", "name": "simplex-chat", "description": "SimpleX - the first messaging network operating without user identifiers of any kind - 100% private by design! iOS, Android and desktop apps 📱!", "language": "Haskell", "lang_color": "#5e5086", "stars": 16719, "forks": 966, "growth": 4847, "growth_type": "week", "contributors": ["epoberezkin", "spaced4ndy", "avently", "shumvgolove", "mlanp"], "url": "https://github.com/simplex-chat/simplex-chat", "avatar_url": "https://avatars.githubusercontent.com/simplex-chat"}, {"rank": 5, "full_name": "kunchenguid/no-mistakes", "owner": "kunchenguid", "name": "no-mistakes", "description": "git push no-mistakes", "language": "Go", "lang_color": "#00ADD8", "stars": 4351, "forks": 244, "growth": 2677, "growth_type": "week", "contributors": ["kunchenguid", "github-actions", "e-jung", "claude", "ghyghoo8"], "url": "https://github.com/kunchenguid/no-mistakes", "avatar_url": "https://avatars.githubusercontent.com/kunchenguid"}, {"rank": 6, "full_name": "JCodesMore/ai-website-cloner-template", "owner": "JCodesMore", "name": "ai-website-cloner-template", "description": "Clone any website with one command using AI coding agents", "language": "TypeScript", "lang_color": "#3178c6", "stars": 23560, "forks": 3352, "growth": 5937, "growth_type": "week", "contributors": ["JCodesMore", "claude", "oz-agent", "rishikeshmanohar", "SABUJ123472"], "url": "https://github.com/JCodesMore/ai-website-cloner-template", "avatar_url": "https://avatars.githubusercontent.com/JCodesMore"}, {"rank": 7, "full_name": "interviewstreet/hiring-agent", "owner": "interviewstreet", "name": "hiring-agent", "description": "AI agent to evaluate and score resumes.", "language": "Python", "lang_color": "#3572A5", "stars": 3813, "forks": 769, "growth": 2233, "growth_type": "week", "contributors": ["sp2hari", "anxkhn-hacker", "kaushalkrgupta02", "G26karthik", "singla-rhydham"], "url": "https://github.com/interviewstreet/hiring-agent", "avatar_url": "https://avatars.githubusercontent.com/interviewstreet"}, {"rank": 8, "full_name": "ZhuLinsen/daily_stock_analysis", "owner": "ZhuLinsen", "name": "daily_stock_analysis", "description": "LLM 驱动的多市场股票智能分析系统：多源行情、实时新闻、决策看板与自动推送，支持零成本定时运行。 LLM-powered multi-market stock analysis system with multi-source market data, real-time news, decision dashboard, automated notifications, and cost-free scheduled runs.", "language": "Python", "lang_color": "#3572A5", "stars": 51902, "forks": 45051, "growth": 6297, "growth_type": "week", "contributors": ["ZhuLinsen", "massif-01", "freesme", "adminlove520", "Activer007"], "url": "https://github.com/ZhuLinsen/daily_stock_analysis", "avatar_url": "https://avatars.githubusercontent.com/ZhuLinsen"}, {"rank": 9, "full_name": "stablyai/orca", "owner": "stablyai", "name": "orca", "description": "Orca is the ADE for working with a fleet of parallel agents. Run any coding agent with your own subscription. Available on desktop and mobile.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 9164, "forks": 629, "growth": 3047, "growth_type": "week", "contributors": ["nwparker", "AmethystLiang", "orca-ide", "Jinwoo-H", "brennanb2025"], "url": "https://github.com/stablyai/orca", "avatar_url": "https://avatars.githubusercontent.com/stablyai"}, {"rank": 10, "full_name": "Panniantong/Agent-Reach", "owner": "Panniantong", "name": "Agent-Reach", "description": "Give your AI agent eyes to see the entire internet. Read & search Twitter, Reddit, YouTube, GitHub, Bilibili, XiaoHongShu — one CLI, zero API fees.", "language": "Python", "lang_color": "#3572A5", "stars": 45933, "forks": 3635, "growth": 7928, "growth_type": "week", "contributors": ["Panniantong", "claude", "nyxst4ck", "kadaliao", "hymansun"], "url": "https://github.com/Panniantong/Agent-Reach", "avatar_url": "https://avatars.githubusercontent.com/Panniantong"}, {"rank": 11, "full_name": "alibaba/page-agent", "owner": "alibaba", "name": "page-agent", "description": "JavaScript in-page GUI agent. Control web interfaces with natural language.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 20636, "forks": 1772, "growth": 1858, "growth_type": "week", "contributors": ["gaomeng1900", "dependabot", "Copilot", "JasonOA888", "linked-danis"], "url": "https://github.com/alibaba/page-agent", "avatar_url": "https://avatars.githubusercontent.com/alibaba"}, {"rank": 12, "full_name": "mukul975/Anthropic-Cybersecurity-Skills", "owner": "mukul975", "name": "Anthropic-Cybersecurity-Skills", "description": "817 structured cybersecurity skills for AI agents · Mapped to 6 frameworks: MITRE ATT&CK, NIST CSF 2.0, MITRE ATLAS, D3FEND, NIST AI RMF & MITRE F3 (Fight Fraud) · agentskills.io standard · Works with Claude Code, GitHub Copilot, Codex CLI, Cursor, Gemini CLI & 20+ platforms · 29 security domains · Apache 2.0", "language": "Python", "lang_color": "#3572A5", "stars": 23130, "forks": 2629, "growth": 4735, "growth_type": "week", "contributors": ["mukul975", "juliosuas", "claude", "andrewibrah", "ioxoi"], "url": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills", "avatar_url": "https://avatars.githubusercontent.com/mukul975"}, {"rank": 13, "full_name": "palmier-io/palmier-pro", "owner": "palmier-io", "name": "palmier-pro", "description": "macOS video editor built for AI", "language": "Swift", "lang_color": "#F05138", "stars": 9555, "forks": 676, "growth": 2797, "growth_type": "week", "contributors": ["htin1", "mricopeng", "Ti-03", "cursoragent", "takefy-dev"], "url": "https://github.com/palmier-io/palmier-pro", "avatar_url": "https://avatars.githubusercontent.com/palmier-io"}, {"rank": 14, "full_name": "BuilderIO/agent-native", "owner": "BuilderIO", "name": "agent-native", "description": "A framework for building agent-native applications.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 3095, "forks": 302, "growth": 1679, "growth_type": "week", "contributors": ["steve8708", "github-actions", "builder-io-integration", "builderio-bot", "zuchka"], "url": "https://github.com/BuilderIO/agent-native", "avatar_url": "https://avatars.githubusercontent.com/BuilderIO"}, {"rank": 15, "full_name": "aws/agent-toolkit-for-aws", "owner": "aws", "name": "agent-toolkit-for-aws", "description": "Official, AWS-supported MCP servers, skills, and plugins to help AI agents build on AWS", "language": "Python", "lang_color": "#3572A5", "stars": 1612, "forks": 133, "growth": 648, "growth_type": "week", "contributors": ["arnewouters", "rshevchuk-git", "krishmakochhar", "bfreiberg", "dependabot"], "url": "https://github.com/aws/agent-toolkit-for-aws", "avatar_url": "https://avatars.githubusercontent.com/aws"}, {"rank": 16, "full_name": "topoteretes/cognee", "owner": "topoteretes", "name": "cognee", "description": "Cognee is the open-source AI memory platform for agents. Give your AI agents persistent long-term memory across sessions with a self-hosted knowledge graph engine.", "language": "Python", "lang_color": "#3572A5", "stars": 25701, "forks": 2363, "growth": 6335, "growth_type": "week", "contributors": ["Vasilije1990", "dexters1", "hajdul88", "borisarzentar", "claude"], "url": "https://github.com/topoteretes/cognee", "avatar_url": "https://avatars.githubusercontent.com/topoteretes"}, {"rank": 17, "full_name": "NanmiCoder/MediaCrawler", "owner": "NanmiCoder", "name": "MediaCrawler", "description": "小红书笔记 | 评论爬虫、抖音视频 | 评论爬虫、快手视频 | 评论爬虫、B 站视频 ｜ 评论爬虫、微博帖子 ｜ 评论爬虫、百度贴吧帖子 ｜ 百度贴吧评论回复爬虫 | 知乎问答文章｜评论爬虫", "language": "Python", "lang_color": "#3572A5", "stars": 54290, "forks": 11066, "growth": 2642, "growth_type": "week", "contributors": ["NanmiCoder", "2513502304", "gaoxiaobei", "persist-1", "claude"], "url": "https://github.com/NanmiCoder/MediaCrawler", "avatar_url": "https://avatars.githubusercontent.com/NanmiCoder"}, {"rank": 18, "full_name": "Stirling-Tools/Stirling-PDF", "owner": "Stirling-Tools", "name": "Stirling-PDF", "description": "#1 PDF Application on GitHub that lets you edit PDFs on any device anywhere", "language": "Java", "lang_color": "#b07219", "stars": 85234, "forks": 7396, "growth": 2717, "growth_type": "week", "contributors": ["Frooodle", "Ludy87", "dependabot", "jbrunton96", "reecebrowne"], "url": "https://github.com/Stirling-Tools/Stirling-PDF", "avatar_url": "https://avatars.githubusercontent.com/Stirling-Tools"}, {"rank": 19, "full_name": "koala73/worldmonitor", "owner": "koala73", "name": "worldmonitor", "description": "Real-time global intelligence dashboard. AI-powered news aggregation, geopolitical monitoring, and infrastructure tracking in a unified situational awareness interface", "language": "TypeScript", "lang_color": "#3178c6", "stars": 60943, "forks": 9487, "growth": 2397, "growth_type": "week", "contributors": ["koala73", "claude", "SebastienMelki", "NewCoder3294", "lspassos1"], "url": "https://github.com/koala73/worldmonitor", "avatar_url": "https://avatars.githubusercontent.com/koala73"}, {"rank": 20, "full_name": "jamiepine/voicebox", "owner": "jamiepine", "name": "voicebox", "description": "The open-source AI voice studio. Clone, dictate, create.", "language": "TypeScript", "lang_color": "#3178c6", "stars": 35957, "forks": 4307, "growth": 3884, "growth_type": "week", "contributors": ["jamiepine", "claude", "tomasmach", "mvanhorn", "selop"], "url": "https://github.com/jamiepine/voicebox", "avatar_url": "https://avatars.githubusercontent.com/jamiepine"}, {"rank": 21, "full_name": "penpot/penpot", "owner": "penpot", "name": "penpot", "description": "Penpot: The open-source design tool for design and code collaboration", "language": "Clojure", "lang_color": "#8b949e", "stars": 54607, "forks": 3553, "growth": 1950, "growth_type": "week", "contributors": ["niwinz", "Alotor", "superalex", "hirunatan", "EvaMarco"], "url": "https://github.com/penpot/penpot", "avatar_url": "https://avatars.githubusercontent.com/penpot"}], "meta": {"updated_at": "2026-06-30 11:07:38", "counts": {"weekly_new": 25, "daily_hot": 15, "weekly_hot": 21, "monthly_hot": 20, "star_surging": 21}}};
+
+async function loadData() {
+  const btn = document.getElementById('refreshBtn');
+  btn.textContent = '加载中...';
+  btn.disabled = true;
+  
+  try {
+    DATA = INLINE_DATA;
+    
+    if (DATA.meta && DATA.meta.updated_at) {
+      document.getElementById('updateTime').textContent = '更新于 ' + DATA.meta.updated_at;
+    }
+    
+    buildTabs();
+    render();
+  } catch(e) {
+    document.getElementById('grid').innerHTML = '<div class="empty"><div class="icon">x</div><p>数据加载失败</p></div>';
+  }
+  
+  btn.textContent = '刷新数据';
+  btn.disabled = false;
+}
+
+loadData();
+</script>
+</body>
+</html>
